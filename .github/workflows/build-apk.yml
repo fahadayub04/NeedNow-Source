@@ -76,6 +76,21 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Remove Firebase and Google Services dependencies cleanly
+        run: |
+          if [ ! -f "$PROJECT_DIR/app/google-services.json" ]; then
+            echo "No google-services.json found. Stripping Google Services plugin and Firebase references..."
+
+            # Remove google-services plugin lines from Gradle files
+            find "$PROJECT_DIR" \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i '/com\.google\.gms\.google-services/d; /google-services/d' {} +
+
+            # Remove or comment out firebase implementation/classpath lines in Gradle files
+            find "$PROJECT_DIR" \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i '/com\.google\.firebase/d; /firebase-bom/d' {} +
+
+            # Comment out Firebase imports in Java and Kotlin source files
+            find "$PROJECT_DIR" \( -name "*.java" -o -name "*.kt" \) -exec sed -i 's/^\([[:space:]]*import[[:space:]]\+com\.google\.firebase\..*\)/\/\/ \1/' {} +
+          fi
+
       - name: Build Debug APK
         run: |
           cd "$PROJECT_DIR"
