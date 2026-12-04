@@ -1,4 +1,3 @@
-
 name: Build NeedNow Android APK
 
 on:
@@ -17,9 +16,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -32,11 +28,11 @@ jobs:
 
       - name: Locate project ZIP
         run: |
-          find . -maxdepth 2 -type f -iname "*.zip"
+          find . -maxdepth 3 -type f -iname "*.zip"
 
       - name: Extract Android project
         run: |
-          ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 3 -type f -iname "*.zip" | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
             echo "ERROR: Project ZIP not found"
             exit 1
