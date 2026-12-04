@@ -4,9 +4,11 @@ name: Build NeedNow Android APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/android.yml'
-      - '**.zip'
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -15,6 +17,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -25,22 +30,26 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Find and extract Android project
+      - name: Locate project ZIP
         run: |
-          mkdir project
-          ZIP_FILE=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+          find . -maxdepth 2 -type f -iname "*.zip"
+
+      - name: Extract Android project
+        run: |
+          ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "Android project ZIP not found"
+            echo "ERROR: Project ZIP not found"
             exit 1
           fi
+          mkdir -p project
           unzip -o "$ZIP_FILE" -d project
           find project -name gradlew -type f
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
           GRADLEW=$(find project -name gradlew -type f | head -n 1)
           if [ -z "$GRADLEW" ]; then
-            echo "gradlew not found in ZIP"
+            echo "ERROR: gradlew not found in uploaded ZIP"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$GRADLEW")
@@ -54,4 +63,3 @@ jobs:
           name: NeedNow-APK
           path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
