@@ -11,10 +11,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Clone repository (SHA-256 safe)
+        run: |
+          rm -rf repo_tmp
+          git clone --depth=1 --branch main https://github.com/${{ github.repository }}.git repo_tmp
+          shopt -s dotglob
+          mv repo_tmp/* .
+          rm -rf repo_tmp
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
