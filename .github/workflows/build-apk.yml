@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Download repository source archive
         run: |
-          rm -rf src_work web_build cap_app
+          rm -rf src_work web_build cap_app android_sdk
           mkdir -p src_work
           curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/heads/main.tar.gz" -o repo.tar.gz
           tar -xzf repo.tar.gz -C src_work --strip-components=1
@@ -29,11 +29,20 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK manually
+        run: |
+          mkdir -p "$HOME/android-sdk/cmdline-tools"
+          curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip -d "$HOME/android-sdk/cmdline-tools"
+          mv "$HOME/android-sdk/cmdline-tools/cmdline-tools" "$HOME/android-sdk/cmdline-tools/latest"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          yes | "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare Android project
         run: |
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/android-sdk"
           if [ -f "src_work/gradlew" ]; then
             echo "EXISTING_ANDROID=1" >> "$GITHUB_ENV"
           else
@@ -49,41 +58,5 @@ jobs:
             else
               found_index=$(find src_work -name "index.html" | head -n 1)
               if [ -n "$found_index" ]; then
-                cp -r "$(dirname "$found_index")"/* web_build/ 2>/dev/null || true
-              fi
-            fi
-
-            if [ ! -f "web_build/index.html" ]; then
-              echo "index.html not found in repository or zip!"
-              exit 1
-            fi
-
-            mkdir -p cap_app
-            cd cap_app
-            npm init -y
-            npm install @capacitor/core @capacitor/cli @capacitor/android
-            npx cap init "NeedNow" "com.zia.neednow" --web-dir=../web_build
-            npx cap add android
-            npx cap copy android
-          fi
-
-      - name: Build Debug APK
-        run: |
-          if [ "$EXISTING_ANDROID" = "1" ]; then
-            cd src_work
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            cd cap_app/android
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          fi
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NeedNow-APK
-          path: |
-            src_work/app/build/outputs/apk/debug/*.apk
-            cap_app/android/app/build/outputs/apk/debug/*.apk
-            
+                cp -r "$(dirname "$found_index")"
+                
