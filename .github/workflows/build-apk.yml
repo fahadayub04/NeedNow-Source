@@ -11,13 +11,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Clone repository (SHA-256 safe)
+      - name: Download repository source archive
         run: |
-          rm -rf repo_tmp
-          git clone --depth=1 --branch main https://github.com/${{ github.repository }}.git repo_tmp
-          shopt -s dotglob
-          mv repo_tmp/* .
-          rm -rf repo_tmp
+          rm -rf src_work web_build cap_app
+          mkdir -p src_work
+          curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/heads/main.tar.gz" -o repo.tar.gz
+          tar -xzf repo.tar.gz -C src_work --strip-components=1
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -33,30 +32,22 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Prepare Android project (Capacitor)
+      - name: Prepare Android project
         run: |
-          mkdir -p app_src
-          shopt -s extglob
-          for f in !(app_src); do
-            [ "$f" = ".git" ] || [ "$f" = ".github" ] && continue
-            mv "$f" app_src/ 2>/dev/null || true
-          done
-
-          if [ -f "app_src/gradlew" ]; then
-            echo "EXISTING_ANDROID=1" >> $GITHUB_ENV
+          if [ -f "src_work/gradlew" ]; then
+            echo "EXISTING_ANDROID=1" >> "$GITHUB_ENV"
           else
-            echo "EXISTING_ANDROID=0" >> $GITHUB_ENV
+            echo "EXISTING_ANDROID=0" >> "$GITHUB_ENV"
             mkdir -p web_build
-            zip_file=$(find app_src -maxdepth 2 -name "*.zip" | head -n 1)
+            zip_file=$(find src_work -maxdepth 3 -name "*.zip" | head -n 1)
             if [ -n "$zip_file" ]; then
               unzip -o "$zip_file" -d web_build/
               found_index=$(find web_build -name "index.html" | head -n 1)
               if [ -n "$found_index" ]; then
-                src_dir=$(dirname "$found_index")
-                cp -r "$src_dir"/* web_build/ 2>/dev/null || true
+                cp -r "$(dirname "$found_index")"/* web_build/ 2>/dev/null || true
               fi
             else
-              found_index=$(find app_src -name "index.html" | head -n 1)
+              found_index=$(find src_work -name "index.html" | head -n 1)
               if [ -n "$found_index" ]; then
                 cp -r "$(dirname "$found_index")"/* web_build/ 2>/dev/null || true
               fi
@@ -79,7 +70,7 @@ jobs:
       - name: Build Debug APK
         run: |
           if [ "$EXISTING_ANDROID" = "1" ]; then
-            cd app_src
+            cd src_work
             chmod +x gradlew
             ./gradlew assembleDebug
           else
@@ -93,6 +84,6 @@ jobs:
         with:
           name: NeedNow-APK
           path: |
-            app_src/app/build/outputs/apk/debug/*.apk
+            src_work/app/build/outputs/apk/debug/*.apk
             cap_app/android/app/build/outputs/apk/debug/*.apk
             
