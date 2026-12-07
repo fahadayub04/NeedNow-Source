@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Download repository source archive
         run: |
-          rm -rf src_work web_build cap_app android_sdk
+          rm -rf src_work web_build cap_app
           mkdir -p src_work
           curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/heads/main.tar.gz" -o repo.tar.gz
           tar -xzf repo.tar.gz -C src_work --strip-components=1
@@ -43,20 +43,35 @@ jobs:
         run: |
           export ANDROID_HOME="$HOME/android-sdk"
           export ANDROID_SDK_ROOT="$HOME/android-sdk"
-          if [ -f "src_work/gradlew" ]; then
-            echo "EXISTING_ANDROID=1" >> "$GITHUB_ENV"
-          else
-            echo "EXISTING_ANDROID=0" >> "$GITHUB_ENV"
-            mkdir -p web_build
-            zip_file=$(find src_work -maxdepth 3 -name "*.zip" | head -n 1)
-            if [ -n "$zip_file" ]; then
-              unzip -o "$zip_file" -d web_build/
-              found_index=$(find web_build -name "index.html" | head -n 1)
-              if [ -n "$found_index" ]; then
-                cp -r "$(dirname "$found_index")"/* web_build/ 2>/dev/null || true
-              fi
-            else
-              found_index=$(find src_work -name "index.html" | head -n 1)
-              if [ -n "$found_index" ]; then
-                cp -r "$(dirname "$found_index")"
-                
+          mkdir -p web_build
+          zip_file=$(find src_work -maxdepth 3 -name "*.zip" | head -n 1)
+          if [ -n "$zip_file" ]; then
+            unzip -o "$zip_file" -d web_build/
+          fi
+          found_index=$(find web_build src_work -name "index.html" | head -n 1)
+          if [ -n "$found_index" ]; then
+            cp -r "$(dirname "$found_index")"/* web_build/ 2>/dev/null || true
+          fi
+          test -f web_build/index.html
+          mkdir -p cap_app
+          cd cap_app
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "NeedNow" "com.zia.neednow" --web-dir=../web_build
+          npx cap add android
+          npx cap copy android
+
+      - name: Build Debug APK
+        run: |
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/android-sdk"
+          cd cap_app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeedNow-APK
+          path: cap_app/android/app/build/outputs/apk/debug/*.apk
+          
